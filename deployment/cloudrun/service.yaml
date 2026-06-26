@@ -1,0 +1,63 @@
+# Cloud Run service (Knative) — declarative deploy target.
+# Apply with: gcloud run services replace deployment/cloudrun/service.yaml --region=$REGION
+# Secrets are referenced from Secret Manager, never baked into the image.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: enterprise-multi-agent
+  labels:
+    app: enterprise-multi-agent
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"     # scale to zero when idle
+        autoscaling.knative.dev/maxScale: "10"
+        run.googleapis.com/cpu-throttling: "true"  # cost-optimized (request-time CPU)
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      containerConcurrency: 40        # async I/O-bound; many concurrent reqs per instance
+      timeoutSeconds: 300
+      serviceAccountName: ema-runtime@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/ema/enterprise-multi-agent:latest
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          env:
+            - name: EMA_ENVIRONMENT
+              value: production
+            - name: EMA_LOG_JSON
+              value: "true"
+            - name: EMA_LLM_PROVIDER
+              value: anthropic
+            - name: EMA_LLM_MODEL
+              value: claude-opus-4-8
+            - name: EMA_METRICS_ENABLED
+              value: "true"
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: anthropic-api-key
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+  traffic:
+    - percent: 100
+      latestRevision: true

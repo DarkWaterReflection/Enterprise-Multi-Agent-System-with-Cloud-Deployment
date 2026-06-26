@@ -1,0 +1,18 @@
+# Core runtime dependencies (pinned conservatively for reproducible container builds).
+# For provider SDKs and dev tooling, install extras via: pip install -e ".[all,dev]"
+fastapi>=0.111
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+langgraph>=0.2.0
+langchain-core>=0.3.0
+structlog>=24.1
+prometheus-client>=0.20
+httpx>=0.27
+tenacity>=8.3
+python-json-logger>=2.0
+
+# Provider SDKs (optional at runtime; the platform degrades gracefully to the
+# built-in `mock` provider when a provider's SDK or API key is unavailable).
+anthropic>=0.34
+openai>=1.40

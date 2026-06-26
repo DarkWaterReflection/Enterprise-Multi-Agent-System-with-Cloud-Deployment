@@ -1,0 +1,33 @@
+# Local container run with optional Ollama + Prometheus for a full offline stack.
+# Usage: docker compose -f deployment/docker-compose.yml up --build
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    image: enterprise-multi-agent:local
+    ports:
+      - "8080:8080"
+    environment:
+      EMA_ENVIRONMENT: local
+      EMA_LOG_JSON: "false"
+      # Defaults to the offline mock provider so it runs with zero secrets.
+      EMA_LLM_PROVIDER: ${EMA_LLM_PROVIDER:-mock}
+      EMA_LLM_MODEL: ${EMA_LLM_MODEL:-mock-model}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["observability"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - api
